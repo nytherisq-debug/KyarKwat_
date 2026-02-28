@@ -1,0 +1,1767 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>မြန်မာ ကျားကွက် | Multiplayer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@300;400;600;700&family=Cinzel+Decorative:wght@400;700;900&display=swap" rel="stylesheet">
+
+<style>
+/* ══════════════════════════════════════════════
+   ROOT & RESET
+══════════════════════════════════════════════ */
+:root {
+  --gold:      #D4A843;
+  --gold-l:    #F0CC72;
+  --gold-d:    #8A6410;
+  --gold-glow: rgba(212,168,67,0.35);
+  --ruby:      #9B1C1C;
+  --ruby-l:    #D63031;
+  --green:     #2E7D32;
+  --green-l:   #43A047;
+  --ink:       #0D0600;
+  --ink2:      #1A0D00;
+  --ink3:      #261300;
+  --board-d:   #3D1C00;
+  --board-l:   #C49A55;
+  --cream:     #F5E6C8;
+  --cream2:    #EDD9A3;
+  --cream3:    #D4B878;
+  --text-dim:  #A08040;
+  --cell:      56px;
+}
+
+*,*::before,*::after { margin:0; padding:0; box-sizing:border-box; }
+
+html,body {
+  width:100%; min-height:100vh;
+  background:var(--ink);
+  font-family:'Noto Sans Myanmar',sans-serif;
+  color:var(--cream);
+  overflow-x:hidden;
+}
+
+body::before {
+  content:''; position:fixed; inset:0; z-index:0; pointer-events:none;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 0%,#3D1A00 0%,transparent 70%),
+    radial-gradient(ellipse 50% 50% at 80% 90%,#200800 0%,transparent 60%);
+  animation:bgShift 14s ease-in-out infinite alternate;
+}
+body::after {
+  content:''; position:fixed; inset:0; z-index:0; pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg width='40' height='40' viewBox='0 0 40 40' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M20 0L40 20L20 40L0 20Z' fill='none' stroke='%23D4A843' stroke-width='0.3' stroke-opacity='0.05'/%3E%3C/svg%3E");
+  background-size:40px 40px;
+}
+@keyframes bgShift { from{opacity:1} to{opacity:0.7;filter:hue-rotate(10deg)} }
+
+/* ══════════════════════════════════════════════
+   LOBBY
+══════════════════════════════════════════════ */
+#lobby {
+  position:fixed; inset:0; z-index:200;
+  display:flex; align-items:center; justify-content:center;
+  background:linear-gradient(160deg,#1A0800,#0D0400 50%,#1A0800);
+  transition:opacity 0.5s,visibility 0.5s;
+}
+#lobby.hidden { opacity:0; visibility:hidden; pointer-events:none; }
+
+.lobby-box {
+  position:relative; z-index:1;
+  background:linear-gradient(145deg,#261300,#1A0800);
+  border:1px solid var(--gold-d);
+  border-radius:20px; padding:44px 56px;
+  width:460px; max-width:95vw;
+  box-shadow:0 0 60px rgba(212,168,67,0.1),0 30px 80px rgba(0,0,0,0.9),inset 0 1px 0 rgba(212,168,67,0.12);
+  animation:fadeUp 0.8s cubic-bezier(0.16,1,0.3,1);
+}
+@keyframes fadeUp { from{opacity:0;transform:translateY(40px) scale(0.95)} to{opacity:1;transform:none} }
+
+.lobby-ornament { text-align:center; font-size:2.2rem; margin-bottom:6px; filter:drop-shadow(0 0 12px var(--gold-glow)); }
+.lobby-title {
+  font-family:'Cinzel Decorative',cursive; font-size:1.6rem; font-weight:900;
+  color:var(--gold); text-align:center;
+  text-shadow:0 0 30px var(--gold-glow),0 2px 4px rgba(0,0,0,0.8);
+  letter-spacing:3px; margin-bottom:4px;
+}
+.lobby-sub { font-size:0.95rem; color:var(--gold-l); text-align:center; opacity:0.8; margin-bottom:4px; }
+.lobby-div { height:1px; background:linear-gradient(90deg,transparent,var(--gold-d),transparent); margin:18px 0; }
+.lobby-lbl { font-size:0.78rem; color:var(--text-dim); margin-bottom:6px; letter-spacing:1px; }
+
+.lobby-inp {
+  width:100%; padding:11px 15px;
+  background:rgba(0,0,0,0.4); border:1px solid var(--gold-d); border-radius:10px;
+  color:var(--cream); font-family:'Noto Sans Myanmar',sans-serif; font-size:0.92rem;
+  margin-bottom:14px; outline:none; transition:border-color 0.2s,box-shadow 0.2s;
+}
+.lobby-inp:focus { border-color:var(--gold); box-shadow:0 0 12px rgba(212,168,67,0.15); }
+
+.btn-row { display:flex; gap:10px; margin-bottom:4px; }
+.btn-join-row { display:flex; gap:8px; margin-bottom:14px; }
+.btn-join-row .lobby-inp { margin-bottom:0; flex:1; }
+
+.btn-primary {
+  flex:1; padding:13px;
+  background:linear-gradient(135deg,var(--gold-d),var(--gold));
+  border:none; border-radius:10px;
+  color:var(--ink); font-family:'Noto Sans Myanmar',sans-serif;
+  font-size:0.9rem; font-weight:700; cursor:pointer;
+  transition:all 0.2s; position:relative; overflow:hidden;
+}
+.btn-primary::after { content:''; position:absolute; inset:0; background:linear-gradient(135deg,rgba(255,255,255,0.15),transparent); }
+.btn-primary:hover { transform:translateY(-2px); box-shadow:0 6px 20px var(--gold-glow); }
+.btn-primary:active { transform:none; }
+
+.btn-secondary {
+  padding:11px 20px;
+  background:transparent; border:1px solid var(--gold-d); border-radius:10px;
+  color:var(--gold); font-family:'Noto Sans Myanmar',sans-serif; font-size:0.9rem;
+  cursor:pointer; transition:all 0.2s; white-space:nowrap;
+}
+.btn-secondary:hover { background:rgba(212,168,67,0.08); border-color:var(--gold); }
+
+.lobby-or { text-align:center; color:var(--text-dim); font-size:0.78rem; margin:6px 0; }
+.lobby-status {
+  text-align:center; font-size:0.8rem; color:var(--gold-l);
+  margin-top:14px; padding:8px; background:rgba(0,0,0,0.3); border-radius:8px; min-height:34px;
+}
+
+/* ══════════════════════════════════════════════
+   WAITING
+══════════════════════════════════════════════ */
+#waiting {
+  position:fixed; inset:0; z-index:190;
+  display:flex; align-items:center; justify-content:center;
+  background:rgba(13,6,0,0.95); backdrop-filter:blur(8px);
+  transition:opacity 0.4s,visibility 0.4s;
+}
+#waiting.hidden { opacity:0; visibility:hidden; pointer-events:none; }
+
+.wait-box { text-align:center; animation:fadeUp 0.5s ease; }
+.wait-spinner {
+  width:72px; height:72px; border:3px solid var(--gold-d); border-top-color:var(--gold);
+  border-radius:50%; animation:spin 1s linear infinite; margin:0 auto 20px;
+}
+@keyframes spin { to{transform:rotate(360deg)} }
+.wait-code-label { font-size:0.85rem; color:var(--cream2); margin-bottom:8px; }
+.wait-code {
+  font-family:'Cinzel Decorative',cursive; font-size:2.8rem; color:var(--gold);
+  letter-spacing:10px; text-shadow:0 0 20px var(--gold-glow); margin:10px 0;
+}
+.wait-hint { color:var(--text-dim); font-size:0.78rem; margin-top:10px; }
+.btn-cancel {
+  margin-top:20px; padding:9px 22px;
+  background:rgba(155,28,28,0.3); border:1px solid var(--ruby); border-radius:8px;
+  color:#E57373; font-family:'Noto Sans Myanmar',sans-serif; font-size:0.82rem;
+  cursor:pointer; transition:all 0.2s;
+}
+.btn-cancel:hover { background:rgba(155,28,28,0.5); }
+
+/* ══════════════════════════════════════════════
+   GAME SCREEN
+══════════════════════════════════════════════ */
+#game-screen {
+  position:relative; z-index:10;
+  display:flex; flex-direction:column; min-height:100vh; padding:12px 14px;
+}
+#game-screen.hidden { display:none; }
+
+/* Top bar */
+.top-bar {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:9px 18px;
+  background:linear-gradient(90deg,rgba(26,13,0,0.92),rgba(38,19,0,0.92));
+  border:1px solid var(--gold-d); border-radius:12px; margin-bottom:12px;
+  backdrop-filter:blur(10px); box-shadow:0 4px 20px rgba(0,0,0,0.5);
+}
+.top-logo {
+  font-family:'Cinzel Decorative',cursive; font-size:1rem; color:var(--gold);
+  text-shadow:0 0 10px var(--gold-glow); letter-spacing:2px;
+}
+.top-logo small { display:block; font-size:0.62rem; color:var(--text-dim); letter-spacing:1px; font-family:'Noto Sans Myanmar',sans-serif; }
+.room-badge {
+  display:flex; align-items:center; gap:8px; background:rgba(0,0,0,0.4);
+  border:1px solid var(--gold-d); border-radius:8px; padding:5px 12px;
+  font-size:0.78rem; color:var(--cream2);
+}
+.room-badge strong { color:var(--gold); font-family:'Cinzel Decorative',cursive; letter-spacing:2px; }
+.top-conn { display:flex; align-items:center; gap:6px; font-size:0.75rem; color:var(--cream2); }
+.conn-dot {
+  width:8px; height:8px; border-radius:50%; background:#81C784;
+  animation:pulse 2s infinite;
+}
+.conn-dot.off { background:#E57373; animation:none; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+/* Main layout */
+.main-layout {
+  display:flex; gap:12px; flex:1;
+  align-items:flex-start; justify-content:center;
+}
+
+/* ══════════════════════════════════════════════
+   SIDE PANELS
+══════════════════════════════════════════════ */
+.side-panel { width:185px; flex-shrink:0; display:flex; flex-direction:column; gap:9px; }
+
+.p-card {
+  background:linear-gradient(145deg,rgba(38,19,0,0.92),rgba(26,13,0,0.92));
+  border:1px solid var(--gold-d); border-radius:13px; padding:13px;
+  position:relative; overflow:hidden; transition:border-color 0.3s,box-shadow 0.3s;
+}
+.p-card::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:2px;
+  background:linear-gradient(90deg,transparent,var(--gold-d),transparent); transition:background 0.3s;
+}
+.p-card.active { border-color:var(--gold); box-shadow:0 0 18px rgba(212,168,67,0.12); }
+.p-card.active::before { background:linear-gradient(90deg,transparent,var(--gold),transparent); }
+
+.p-avatar {
+  width:40px; height:40px; border-radius:50%; border:2px solid var(--gold-d);
+  display:flex; align-items:center; justify-content:center; font-size:1.2rem;
+  margin-bottom:8px; box-shadow:0 2px 6px rgba(0,0,0,0.5);
+}
+.p-avatar.av-b { background:radial-gradient(circle at 35% 30%,#333,#0D0600); }
+.p-avatar.av-w { background:radial-gradient(circle at 35% 30%,#fff8e8,#C8A870); }
+
+.p-name { font-size:0.85rem; font-weight:600; color:var(--cream); margin-bottom:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.p-role { font-size:0.68rem; color:var(--text-dim); margin-bottom:8px; }
+.p-dots { display:flex; flex-wrap:wrap; gap:3px; min-height:18px; }
+
+.mini-dot {
+  width:13px; height:13px; border-radius:50%; border:1px solid rgba(255,255,255,0.2);
+  transition:opacity 0.3s;
+}
+.mini-dot.b { background:radial-gradient(circle at 35% 30%,#555,#111); }
+.mini-dot.w { background:radial-gradient(circle at 35% 30%,#fff,#c8a870); }
+.mini-dot.dead { opacity:0.12; }
+
+/* Info / action cards */
+.info-card {
+  background:linear-gradient(145deg,rgba(38,19,0,0.92),rgba(26,13,0,0.92));
+  border:1px solid var(--gold-d); border-radius:13px; padding:11px 13px;
+}
+.info-card h4 { font-size:0.72rem; color:var(--gold); letter-spacing:1px; margin-bottom:7px; }
+
+.turn-card { text-align:center; padding:8px; }
+.turn-label { font-size:0.82rem; color:var(--cream2); margin-bottom:4px; }
+.turn-who { font-size:0.95rem; font-weight:700; color:var(--gold); }
+
+/* Turn timer display inside turn card */
+.timer-display {
+  font-family:'Cinzel Decorative',cursive;
+  font-size:1.5rem; color:var(--gold); margin-top:6px;
+  text-shadow:0 0 8px var(--gold-glow);
+  transition:color 0.3s;
+}
+.timer-display.danger { color:#E57373; animation:dangerBlink 0.7s infinite; }
+@keyframes dangerBlink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+.huff-notice {
+  background:rgba(155,28,28,0.15); border:1px solid rgba(155,28,28,0.4);
+  border-radius:8px; padding:8px; font-size:0.75rem; color:#E57373; text-align:center;
+  display:none;
+}
+.huff-notice.show { display:block; animation:fadeUp 0.3s ease; }
+
+.btn-huff {
+  width:100%; padding:9px; margin-bottom:6px;
+  background:linear-gradient(135deg,rgba(155,28,28,0.85),rgba(214,48,49,0.85));
+  border:1px solid #E57373; border-radius:9px; color:#fff;
+  font-family:'Noto Sans Myanmar',sans-serif; font-size:0.82rem; cursor:pointer;
+  transition:all 0.2s; display:none;
+}
+.btn-huff.show { display:block; animation:fadeUp 0.3s ease; }
+.btn-huff:hover { transform:translateY(-1px); box-shadow:0 4px 12px rgba(214,48,49,0.35); }
+
+.btn-resign {
+  width:100%; padding:8px; background:transparent;
+  border:1px solid rgba(155,28,28,0.35); border-radius:9px;
+  color:rgba(229,115,115,0.55); font-family:'Noto Sans Myanmar',sans-serif;
+  font-size:0.75rem; cursor:pointer; transition:all 0.2s;
+}
+.btn-resign:hover { border-color:var(--ruby); color:#E57373; }
+
+/* Log */
+.log-list {
+  list-style:none; max-height:190px; overflow-y:auto;
+  scrollbar-width:thin; scrollbar-color:var(--gold-d) transparent;
+}
+.log-list::-webkit-scrollbar { width:3px; }
+.log-list::-webkit-scrollbar-thumb { background:var(--gold-d); }
+.log-list li {
+  font-size:0.7rem; color:var(--cream3); padding:3px 0;
+  border-bottom:1px solid rgba(212,168,67,0.06); opacity:0.9;
+  animation:slideIn 0.25s ease;
+}
+.log-list li:first-child { color:var(--gold-l); font-weight:600; }
+@keyframes slideIn { from{opacity:0;transform:translateX(-6px)} to{opacity:0.9;transform:none} }
+
+.cap-row { display:flex; flex-wrap:wrap; gap:3px; min-height:16px; }
+
+/* ══════════════════════════════════════════════
+   BOARD CENTER
+══════════════════════════════════════════════ */
+.board-center {
+  flex:0 0 auto; display:flex; flex-direction:column; align-items:center; gap:10px;
+}
+
+.board-frame {
+  background:linear-gradient(145deg,#5C2A00,#3D1800);
+  border:3px solid var(--gold); border-radius:12px; padding:16px;
+  position:relative;
+  box-shadow:
+    0 0 0 1px var(--gold-d),
+    0 0 40px rgba(212,168,67,0.12),
+    0 20px 60px rgba(0,0,0,0.9),
+    inset 0 0 30px rgba(0,0,0,0.4);
+}
+.bd-corner {
+  position:absolute; width:20px; height:20px; color:var(--gold);
+  font-size:13px; display:flex; align-items:center; justify-content:center; opacity:0.8;
+}
+.bd-corner.tl{top:4px;left:4px} .bd-corner.tr{top:4px;right:4px}
+.bd-corner.bl{bottom:4px;left:4px} .bd-corner.br{bottom:4px;right:4px}
+
+/* Coord labels */
+.board-wrap { display:flex; flex-direction:column; }
+.board-cols { display:flex; padding-left:18px; }
+.board-cols span {
+  width:var(--cell); text-align:center; font-size:0.58rem;
+  color:var(--text-dim); font-family:'Cinzel Decorative',cursive; opacity:0.7;
+}
+.board-main { display:flex; }
+.board-rows { display:flex; flex-direction:column; }
+.board-rows span {
+  height:var(--cell); display:flex; align-items:center; justify-content:center;
+  width:18px; font-size:0.58rem; color:var(--text-dim); opacity:0.7;
+}
+
+#board {
+  display:grid;
+  grid-template-columns:repeat(8,var(--cell));
+  grid-template-rows:repeat(8,var(--cell));
+  border:2px solid var(--gold-d);
+  box-shadow:0 0 20px rgba(0,0,0,0.6),inset 0 0 8px rgba(0,0,0,0.3);
+}
+
+.cell {
+  width:var(--cell); height:var(--cell);
+  display:flex; align-items:center; justify-content:center;
+  position:relative; cursor:pointer; transition:filter 0.12s;
+}
+.cell.light  { background:var(--board-l); }
+.cell.dark   { background:var(--board-d); }
+.cell.dark:hover:not(.no-hover) { filter:brightness(1.25); }
+
+/* Highlights */
+.cell.sel-cell   { background:rgba(212,168,67,0.5) !important; }
+.cell.move-cell  { background:rgba(60,200,80,0.38) !important; }
+.cell.cap-cell   { background:rgba(220,50,50,0.42) !important; }
+.cell.from-cell::after,
+.cell.to-cell::after {
+  content:''; position:absolute; inset:3px;
+  border:1px solid rgba(212,168,67,0.35); border-radius:2px; pointer-events:none;
+}
+
+/* Move dots */
+.move-dot {
+  width:17px; height:17px; border-radius:50%;
+  background:rgba(80,220,100,0.8); border:2px solid rgba(100,255,120,0.9);
+  box-shadow:0 0 8px rgba(80,220,100,0.6); pointer-events:none;
+  animation:dotAnim 1.2s ease-in-out infinite;
+}
+.cap-dot {
+  width:17px; height:17px; border-radius:50%;
+  background:rgba(220,50,50,0.85); border:2px solid rgba(255,80,80,0.9);
+  box-shadow:0 0 8px rgba(220,50,50,0.6); pointer-events:none;
+  animation:dotAnim 0.8s ease-in-out infinite;
+}
+@keyframes dotAnim { 0%,100%{transform:scale(0.85);opacity:0.7} 50%{transform:scale(1.15);opacity:1} }
+
+/* Pieces */
+.piece {
+  width:calc(var(--cell) - 10px); height:calc(var(--cell) - 10px);
+  border-radius:50%; position:relative;
+  transition:transform 0.13s,box-shadow 0.13s; cursor:pointer; z-index:2;
+}
+.piece:hover { transform:scale(1.07); }
+
+.piece.white-p {
+  background:radial-gradient(circle at 32% 28%,#FFFDF5 0%,#EDD5A3 35%,#C8953E 70%,#9A6A20 100%);
+  border:2px solid #B07820;
+  box-shadow:0 4px 10px rgba(0,0,0,0.6),inset 0 -3px 6px rgba(0,0,0,0.25),inset 0 3px 6px rgba(255,255,255,0.7);
+}
+.piece.black-p {
+  background:radial-gradient(circle at 32% 28%,#4A3020 0%,#1E0E04 40%,#080300 100%);
+  border:2px solid #3A2010;
+  box-shadow:0 4px 10px rgba(0,0,0,0.8),inset 0 -3px 6px rgba(0,0,0,0.6),inset 0 3px 6px rgba(255,255,255,0.1);
+}
+.piece.king-p::after {
+  content:'♛'; position:absolute; top:50%; left:50%;
+  transform:translate(-50%,-50%);
+  font-size:calc(var(--cell)*0.33); color:var(--gold);
+  text-shadow:0 0 8px var(--gold-glow),0 1px 3px rgba(0,0,0,0.8);
+  line-height:1; pointer-events:none;
+}
+.piece.sel-p {
+  animation:selGlow 0.9s ease-in-out infinite;
+}
+@keyframes selGlow {
+  0%,100%{box-shadow:0 4px 10px rgba(0,0,0,0.6),0 0 0 3px var(--gold),0 0 18px rgba(212,168,67,0.5)}
+  50%    {box-shadow:0 4px 10px rgba(0,0,0,0.6),0 0 0 3px var(--gold-l),0 0 28px rgba(212,168,67,0.8)}
+}
+
+/* Huff target highlight */
+.piece.huff-target-p {
+  animation:huffGlow 0.6s ease-in-out infinite;
+  outline:3px solid #E57373;
+}
+@keyframes huffGlow {
+  0%,100%{box-shadow:0 0 0 0 rgba(229,115,115,0.6)}
+  50%    {box-shadow:0 0 16px 6px rgba(229,115,115,0.4)}
+}
+
+/* ══════════════════════════════════════════════
+   CHAT
+══════════════════════════════════════════════ */
+.chat-area {
+  background:linear-gradient(145deg,rgba(26,13,0,0.95),rgba(20,10,0,0.95));
+  border:1px solid var(--gold-d); border-radius:13px; overflow:hidden;
+  width:100%; max-width:calc(var(--cell)*8 + 36px);
+}
+.chat-header {
+  display:flex; align-items:center; gap:8px; padding:9px 13px;
+  background:rgba(0,0,0,0.3); border-bottom:1px solid var(--gold-d);
+}
+.chat-header h4 { font-size:0.75rem; color:var(--gold); letter-spacing:1px; flex:1; }
+.online-pill {
+  font-size:0.68rem; color:var(--green-l);
+  display:flex; align-items:center; gap:4px;
+}
+.online-pill::before {
+  content:''; width:5px; height:5px; border-radius:50%; background:var(--green-l); animation:pulse 2s infinite;
+}
+.chat-msgs {
+  height:96px; overflow-y:auto; padding:8px 13px;
+  display:flex; flex-direction:column; gap:4px;
+  scrollbar-width:thin; scrollbar-color:var(--gold-d) transparent;
+}
+.chat-msgs::-webkit-scrollbar{width:3px}
+.chat-msgs::-webkit-scrollbar-thumb{background:var(--gold-d)}
+
+.chat-msg { display:flex; gap:6px; align-items:flex-start; animation:msgIn 0.18s ease; }
+@keyframes msgIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+.chat-msg.own { flex-direction:row-reverse; }
+
+.chat-bub {
+  max-width:72%; padding:5px 9px; border-radius:9px;
+  font-size:0.76rem; line-height:1.4;
+}
+.chat-msg.other .chat-bub {
+  background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.09);
+  color:var(--cream2); border-radius:2px 9px 9px 9px;
+}
+.chat-msg.own .chat-bub {
+  background:rgba(212,168,67,0.1); border:1px solid rgba(212,168,67,0.18);
+  color:var(--gold-l); border-radius:9px 2px 9px 9px;
+}
+.chat-msg.sys .chat-bub {
+  background:rgba(27,94,32,0.18); border:1px solid rgba(46,125,50,0.25);
+  color:#81C784; font-style:italic; font-size:0.7rem; border-radius:9px;
+}
+.chat-msg.sys { justify-content:center; }
+.chat-sender { font-size:0.62rem; color:var(--text-dim); margin-bottom:2px; }
+
+.emoji-row {
+  display:flex; gap:5px; padding:5px 13px;
+  border-top:1px solid rgba(212,168,67,0.07);
+}
+.emoji-btn {
+  padding:3px 7px; font-size:0.95rem;
+  background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.07);
+  border-radius:6px; cursor:pointer; transition:all 0.13s;
+}
+.emoji-btn:hover { background:rgba(255,255,255,0.1); transform:scale(1.1); }
+
+.chat-input-row {
+  display:flex; gap:7px; padding:8px 13px;
+  border-top:1px solid rgba(212,168,67,0.09);
+}
+.chat-inp {
+  flex:1; padding:7px 11px; background:rgba(0,0,0,0.4);
+  border:1px solid var(--gold-d); border-radius:8px;
+  color:var(--cream); font-family:'Noto Sans Myanmar',sans-serif;
+  font-size:0.8rem; outline:none; transition:border-color 0.2s;
+}
+.chat-inp:focus { border-color:var(--gold); }
+.chat-send {
+  padding:7px 14px;
+  background:linear-gradient(135deg,var(--gold-d),var(--gold));
+  border:none; border-radius:8px; color:var(--ink);
+  font-size:0.88rem; font-weight:bold; cursor:pointer; transition:all 0.2s;
+}
+.chat-send:hover { transform:scale(1.06); }
+
+/* ══════════════════════════════════════════════
+   WIN OVERLAY
+══════════════════════════════════════════════ */
+#win-overlay {
+  position:fixed; inset:0; z-index:500;
+  display:flex; align-items:center; justify-content:center;
+  background:rgba(0,0,0,0); backdrop-filter:blur(0);
+  transition:all 0.5s; pointer-events:none; visibility:hidden;
+}
+#win-overlay.show {
+  background:rgba(0,0,0,0.88); backdrop-filter:blur(8px);
+  pointer-events:all; visibility:visible;
+}
+.win-box {
+  background:linear-gradient(145deg,#261300,#1A0800);
+  border:2px solid var(--gold); border-radius:18px; padding:48px 64px;
+  text-align:center;
+  transform:scale(0.7) translateY(30px);
+  transition:transform 0.5s cubic-bezier(0.16,1,0.3,1);
+  box-shadow:0 0 80px rgba(212,168,67,0.18),0 40px 100px rgba(0,0,0,0.9);
+}
+#win-overlay.show .win-box { transform:scale(1) translateY(0); }
+.win-icon { font-size:3.6rem; margin-bottom:14px; filter:drop-shadow(0 0 20px var(--gold-glow)); }
+.win-title {
+  font-family:'Cinzel Decorative',cursive; font-size:1.7rem; color:var(--gold);
+  text-shadow:0 0 28px var(--gold-glow); margin-bottom:9px;
+}
+.win-msg { font-size:0.95rem; color:var(--cream2); margin-bottom:26px; }
+
+/* Toast */
+.toast {
+  position:fixed; top:18px; left:50%; transform:translateX(-50%) translateY(-80px);
+  background:linear-gradient(135deg,#261300,#1A0800); border:1px solid var(--gold);
+  border-radius:10px; padding:11px 22px; font-size:0.88rem; color:var(--cream);
+  z-index:400; transition:transform 0.28s ease; box-shadow:0 4px 20px rgba(0,0,0,0.7);
+  pointer-events:none;
+}
+.toast.show { transform:translateX(-50%) translateY(0); }
+
+/* ══════════════════════════════════════════════
+   RESPONSIVE
+══════════════════════════════════════════════ */
+@media(max-width:920px){
+  :root{--cell:46px}
+  .side-panel{width:155px}
+  .main-layout{gap:9px}
+}
+@media(max-width:720px){
+  :root{--cell:40px}
+  .side-panel,.right-panel{display:none}
+  .main-layout{flex-direction:column;align-items:center}
+}
+</style>
+</head>
+<body>
+
+<!-- ══ LOBBY ══ -->
+<div id="lobby">
+  <div class="lobby-box">
+    <div class="lobby-ornament">🎭</div>
+    <div class="lobby-title">KYAR KWAT</div>
+    <div class="lobby-sub">မြန်မာ ကျားကွက် · Online Multiplayer</div>
+    <div class="lobby-div"></div>
+
+    <div class="lobby-lbl">👤 သင့်အမည်</div>
+    <input class="lobby-inp" id="inp-name" type="text" placeholder="အမည်ထည့်ပါ..." maxlength="20">
+
+    <div class="btn-row">
+      <button class="btn-primary" onclick="createRoom()">🏠 Room ဖန်တီး</button>
+    </div>
+
+    <div class="lobby-or">── သို့မဟုတ် ──</div>
+
+    <div class="lobby-lbl">🔑 Room Code ဖြင့် ဝင်ပါ</div>
+    <div class="btn-join-row">
+      <input class="lobby-inp" id="inp-code" type="text" placeholder="CODE..." maxlength="6"
+             style="text-transform:uppercase;letter-spacing:3px">
+      <button class="btn-secondary" onclick="joinRoom()">ဝင်မည်</button>
+    </div>
+
+    <div class="lobby-status" id="lobby-status"></div>
+  </div>
+</div>
+
+<!-- ══ WAITING ══ -->
+<div id="waiting" class="hidden">
+  <div class="wait-box">
+    <div class="wait-spinner"></div>
+    <div class="wait-code-label">Room Code</div>
+    <div class="wait-code" id="w-code">------</div>
+    <div class="wait-code-label">ဤ Code ကို သူငယ်ချင်းထံ ပို့ပါ</div>
+    <div class="wait-hint">ပြိုင်ဘက် Join ရန် စောင့်နေသည်...</div>
+    <button class="btn-cancel" onclick="cancelRoom()">ဖျက်သိမ်းမည်</button>
+  </div>
+</div>
+
+<!-- ══ GAME ══ -->
+<div id="game-screen" class="hidden">
+  <div class="top-bar">
+    <div class="top-logo">🎭 KYAR KWAT <small>မြန်မာ ကျားကွက်</small></div>
+    <div class="room-badge">Room: <strong id="top-room">----</strong></div>
+    <div class="top-conn"><div class="conn-dot" id="conn-dot"></div><span id="conn-text">Online</span></div>
+  </div>
+
+  <div class="main-layout">
+
+    <!-- Left: My panel -->
+    <div class="side-panel" id="left-panel">
+      <div class="p-card" id="my-card">
+        <div class="p-avatar av-b" id="my-avatar">⬛</div>
+        <div class="p-name" id="my-name">-</div>
+        <div class="p-role" id="my-role">-</div>
+        <div class="p-dots" id="my-dots"></div>
+      </div>
+
+      <div class="info-card">
+        <h4>⏱ အလှည့်</h4>
+        <div class="turn-card">
+          <div class="turn-label" id="turn-label">-</div>
+          <div class="turn-who" id="turn-who">-</div>
+          <div class="timer-display" id="timer-disp">30</div>
+        </div>
+      </div>
+
+      <div class="info-card">
+        <div class="huff-notice" id="huff-notice">
+          ⚠️ ပြိုင်ဘက်က ဖမ်းမစားခဲ့ပါ!<br>Huff လုပ်ချင်ပါသလား?
+        </div>
+        <button class="btn-huff" id="huff-btn" onclick="doHuff()">💨 Huff - ကျောက်ဖယ်ရှားမည်</button>
+        <button class="btn-resign" onclick="doResign()">🏳️ ဆုံးနိုင်ခြင်း</button>
+      </div>
+
+      <div class="info-card">
+        <h4>💀 ကိုယ်ဖမ်းမိသောကျောက်</h4>
+        <div class="cap-row" id="my-cap"></div>
+      </div>
+    </div>
+
+    <!-- Center: Board + Chat -->
+    <div class="board-center">
+      <div class="board-frame">
+        <span class="bd-corner tl">✦</span>
+        <span class="bd-corner tr">✦</span>
+        <span class="bd-corner bl">✦</span>
+        <span class="bd-corner br">✦</span>
+        <div class="board-wrap">
+          <div class="board-cols" id="col-labels"></div>
+          <div class="board-main">
+            <div class="board-rows" id="row-labels"></div>
+            <div id="board"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chat -->
+      <div class="chat-area">
+        <div class="chat-header">
+          <h4>💬 Chat</h4>
+          <div class="online-pill" id="online-pill">2 Online</div>
+        </div>
+        <div class="chat-msgs" id="chat-msgs"></div>
+        <div class="emoji-row">
+          <button class="emoji-btn" onclick="quickMsg('👏')">👏</button>
+          <button class="emoji-btn" onclick="quickMsg('😄')">😄</button>
+          <button class="emoji-btn" onclick="quickMsg('🤔')">🤔</button>
+          <button class="emoji-btn" onclick="quickMsg('😅')">😅</button>
+          <button class="emoji-btn" onclick="quickMsg('🔥')">🔥</button>
+          <button class="emoji-btn" onclick="quickMsg('🙏')">🙏</button>
+          <button class="emoji-btn" onclick="quickMsg('Good game!')">GG</button>
+        </div>
+        <div class="chat-input-row">
+          <input class="chat-inp" id="chat-inp" type="text" placeholder="Message ရေးပါ..." maxlength="100"
+                 onkeydown="if(event.key==='Enter')doSendChat()">
+          <button class="chat-send" onclick="doSendChat()">↑</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Opponent panel -->
+    <div class="side-panel" id="right-panel">
+      <div class="p-card" id="opp-card">
+        <div class="p-avatar av-w" id="opp-avatar">⬜</div>
+        <div class="p-name" id="opp-name">ပြိုင်ဘက်...</div>
+        <div class="p-role" id="opp-role">-</div>
+        <div class="p-dots" id="opp-dots"></div>
+      </div>
+
+      <div class="info-card">
+        <h4>📜 မှတ်တမ်း</h4>
+        <ul class="log-list" id="log-list"></ul>
+      </div>
+
+      <div class="info-card">
+        <h4>💀 ပြိုင်ဘက်ဖမ်းမိသောကျောက်</h4>
+        <div class="cap-row" id="opp-cap"></div>
+      </div>
+    </div>
+
+  </div><!-- /main-layout -->
+</div><!-- /game-screen -->
+
+<!-- Win overlay -->
+<div id="win-overlay">
+  <div class="win-box">
+    <div class="win-icon" id="w-icon">🏆</div>
+    <div class="win-title" id="w-title">-</div>
+    <div class="win-msg"  id="w-msg">-</div>
+    <button class="btn-primary" style="padding:13px 32px;width:auto" onclick="doLeave()">🚪 Lobby သို့ ပြန်သွားမည်</button>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Firebase (module) -->
+<script type="module">
+import { initializeApp }                               from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, set, get, onValue,
+         push, remove, update, off, onDisconnect }     from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const cfg = {
+  apiKey:"AIzaSyC-LM-rRPfgxIlYH9fpuZwUkSCCOPidg5g",
+  authDomain:"kyarkwat-57298.firebaseapp.com",
+  databaseURL:"https://kyarkwat-57298-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:"kyarkwat-57298",
+  storageBucket:"kyarkwat-57298.firebasestorage.app",
+  messagingSenderId:"143473069573",
+  appId:"1:143473069573:web:127d6c9320195f10afd66c",
+  measurementId:"G-J0XHCRTFJ1"
+};
+const app = initializeApp(cfg);
+const db  = getDatabase(app);
+window._FB = { db, ref, set, get, onValue, push, remove, update, off, onDisconnect };
+window.dispatchEvent(new Event('fbReady'));
+</script>
+
+<script>
+/* ════════════════════════════════════════════════════
+   CONSTANTS
+════════════════════════════════════════════════════ */
+const EMPTY=0, BLACK=1, WHITE=2, BK=3, WK=4;
+
+const isBlack = p => p===BLACK||p===BK;
+const isWhite = p => p===WHITE||p===WK;
+const isKing  = p => p===BK||p===WK;
+const isOwn   = (p,t) => t===BLACK ? isBlack(p) : isWhite(p);
+const isOpp   = (p,t) => t===BLACK ? isWhite(p) : isBlack(p);
+
+/* ════════════════════════════════════════════════════
+   GAME STATE  (authoritative – never mutated by remote blindly)
+════════════════════════════════════════════════════ */
+let board = [];
+let currentTurn = BLACK;
+let selCell = null;
+let legalMoves = [];
+let gameOver = false;
+let gameLog = [];
+
+// Counts pieces captured BY each colour (used for display)
+// capturedBy[BLACK] = list of WHITE pieces that Black took
+// capturedBy[WHITE] = list of BLACK pieces that White took
+let capturedBy = { [BLACK]:[], [WHITE]:[] };
+
+let lastFrom = null, lastTo = null;
+
+/* ════════════════════════════════════════════════════
+   MULTIPLAYER STATE
+════════════════════════════════════════════════════ */
+let myName = '', myColor = null, roomId = '', isHost = false;
+let fbReady = false;
+let unsub = null, unsubChat = null;
+
+// Version counter – we only apply remote state if it's newer than ours
+let localVersion = 0;
+
+// Huff state
+// After opponent makes a NORMAL move when they HAD captures available:
+//   huffPending = true, huffPiece = {r,c} of piece that skipped
+let huffPending = false;
+let huffPiecePos = null;
+
+// Guard flag — prevents doLeave() re-entry from Firebase callbacks after leaving
+let isLeaving = false;
+
+// Turn timer
+let timerInterval = null;
+let timerSeconds = 30;
+
+/* ════════════════════════════════════════════════════
+   FIREBASE READY
+════════════════════════════════════════════════════ */
+window.addEventListener('fbReady', () => {
+  fbReady = true;
+  // Silently ready — no status message needed, user can just click buttons
+  // Clear the "connecting..." placeholder text
+  const el = document.getElementById('lobby-status');
+  if(el) el.textContent = '';
+});
+
+/* ════════════════════════════════════════════════════
+   HELPERS
+════════════════════════════════════════════════════ */
+function FB(){ return window._FB; }
+
+function setLobbyStatus(t){
+  const el=document.getElementById('lobby-status');
+  if(el) el.textContent=t;
+}
+
+let _toastTimer=null;
+function toast(t){
+  const el=document.getElementById('toast');
+  el.textContent=t; el.classList.add('show');
+  clearTimeout(_toastTimer);
+  _toastTimer=setTimeout(()=>el.classList.remove('show'),2400);
+}
+
+/* ════════════════════════════════════════════════════
+   BOARD INITIALISATION
+════════════════════════════════════════════════════ */
+function buildInitBoard(){
+  // Rows 0-2 = Black (top); rows 5-7 = White (bottom)
+  // Pieces on dark squares: (r+c) % 2 === 1
+  const b=Array(8).fill(null).map(()=>Array(8).fill(EMPTY));
+  for(let r=0;r<3;r++) for(let c=0;c<8;c++) if((r+c)%2===1) b[r][c]=BLACK;
+  for(let r=5;r<8;r++) for(let c=0;c<8;c++) if((r+c)%2===1) b[r][c]=WHITE;
+  return b;
+}
+
+/* ════════════════════════════════════════════════════
+   GAME LOGIC — CAPTURE PATHS
+   ─────────────────────────────────────────────────
+   Myanmar Draughts King rules:
+   • King slides any number of squares along a diagonal (normal move)
+   • King captures: slides toward an opponent, jumps it, then LANDS on
+     ANY empty square beyond it along that same diagonal
+   • After landing, the King may immediately continue in ANY direction
+     to make further captures (multi-hop), EXCEPT it cannot re-jump a
+     piece already captured in this chain
+   • The captured piece is removed from the board for path purposes but
+     physically stays until the full turn ends (tracked via 'visited')
+   • Maximum-capture rule: must choose the path capturing most pieces
+   ─────────────────────────────────────────────────
+   Pawn rules (unchanged):
+   • Captures in all 4 diagonal directions (can capture backwards)
+   • Jumps exactly one square over an adjacent opponent to empty square
+   • Multi-hop allowed; maximum-capture mandatory
+════════════════════════════════════════════════════ */
+
+/*
+  getCapturePaths(r, c, turn, bs, visited)
+  Returns array of paths. Each path = array of steps:
+    { r, c, cap:[cr,cc] }
+  where (r,c) = landing square, cap = jumped piece square
+
+  'visited' = Set of "cr,cc" strings of pieces already jumped in
+              this chain (prevents re-jumping same piece)
+*/
+function getCapturePaths(r, c, turn, bs, visited){
+  const piece = bs[r][c];
+  const king  = isKing(piece);
+  const dirs  = [[-1,-1],[-1,1],[1,-1],[1,1]];
+  let paths   = [];
+
+  for(const [dr,dc] of dirs){
+    if(king){
+      // ── KING CAPTURE ──────────────────────────────
+      // Phase 1: slide along diagonal to find the first opponent piece
+      let dist=1;
+      let oppR=-1, oppC=-1, foundOpp=false;
+
+      while(true){
+        const nr=r+dr*dist, nc=c+dc*dist;
+        if(nr<0||nr>=8||nc<0||nc>=8) break;          // off board
+        if(bs[nr][nc]!==EMPTY){
+          if(isOpp(bs[nr][nc],turn) && !visited.has(`${nr},${nc}`)){
+            // Found a jumpable opponent
+            oppR=nr; oppC=nc; foundOpp=true;
+            dist++;
+          } else {
+            break; // own piece, already-visited opp, or 2nd opp: blocked
+          }
+          break; // stop scanning after hitting any piece
+        }
+        dist++;
+      }
+
+      if(!foundOpp) continue;
+
+      // Phase 2: collect all landing squares beyond the opponent
+      // King can land on any empty square past the opponent along this diagonal
+      let landDist=dist; // dist is now the index just past the opponent
+
+      // Build new board with opponent removed for recursive path finding
+      const nbBase=bs.map(row=>[...row]);
+      nbBase[oppR][oppC]=EMPTY; // opponent "virtually removed" for recursion
+      nbBase[r][c]=EMPTY;       // king lifts off
+
+      const nvBase=new Set(visited);
+      nvBase.add(`${oppR},${oppC}`); // mark as captured in this chain
+
+      while(true){
+        const lr=r+dr*landDist, lc=c+dc*landDist;
+        if(lr<0||lr>=8||lc<0||lc>=8) break;           // off board
+        if(bs[lr][lc]!==EMPTY) break;                  // blocked (use original bs for landing check)
+
+        // King lands here — place it, recurse for further captures
+        const nb=nbBase.map(row=>[...row]);
+        nb[lr][lc]=piece; // land
+
+        const sub=getCapturePaths(lr, lc, turn, nb, nvBase);
+
+        if(sub.length===0){
+          // No further captures from here — this is a terminal landing
+          paths.push([{r:lr, c:lc, cap:[oppR,oppC]}]);
+        } else {
+          // Further captures available — prepend this step to each sub-path
+          for(const sp of sub){
+            paths.push([{r:lr, c:lc, cap:[oppR,oppC]}, ...sp]);
+          }
+        }
+
+        landDist++;
+      }
+
+    } else {
+      // ── PAWN CAPTURE ──────────────────────────────
+      // Pawn jumps exactly one diagonal square in any of 4 directions
+      const mr=r+dr,   mc=c+dc;     // opponent square
+      const lr=r+dr*2, lc=c+dc*2;  // landing square
+
+      if(lr<0||lr>=8||lc<0||lc>=8) continue;
+      const key=`${mr},${mc}`;
+      if(visited.has(key)) continue;
+      if(bs[mr][mc]===EMPTY || !isOpp(bs[mr][mc],turn)) continue;
+      if(bs[lr][lc]!==EMPTY) continue;
+
+      const nb=bs.map(row=>[...row]);
+      nb[mr][mc]=EMPTY; nb[r][c]=EMPTY; nb[lr][lc]=piece;
+      const nv=new Set(visited); nv.add(key);
+
+      const sub=getCapturePaths(lr, lc, turn, nb, nv);
+      if(sub.length===0){
+        paths.push([{r:lr, c:lc, cap:[mr,mc]}]);
+      } else {
+        for(const sp of sub) paths.push([{r:lr, c:lc, cap:[mr,mc]}, ...sp]);
+      }
+    }
+  }
+  return paths;
+}
+
+function getAllCaptures(turn, bs){
+  const res=[];
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++)
+    if(bs[r][c]!==EMPTY && isOwn(bs[r][c],turn)){
+      const paths=getCapturePaths(r,c,turn,bs,new Set());
+      if(paths.length>0) res.push({r,c,paths});
+    }
+  return res;
+}
+
+function maxPathLen(allCaps){
+  let m=0;
+  for(const {paths} of allCaps) for(const p of paths) if(p.length>m) m=p.length;
+  return m;
+}
+
+/* ════════════════════════════════════════════════════
+   GAME LOGIC — NORMAL MOVES
+════════════════════════════════════════════════════ */
+function getNormalMoves(r,c,turn,bs){
+  const piece=bs[r][c]; const king=isKing(piece);
+  // Pawns move forward only; Black moves toward row 7, White toward row 0
+  const dirs=king?[[-1,-1],[-1,1],[1,-1],[1,1]]:turn===BLACK?[[1,-1],[1,1]]:[[-1,-1],[-1,1]];
+  const moves=[];
+  for(const [dr,dc] of dirs){
+    if(king){
+      let s=1;
+      while(true){
+        const nr=r+dr*s, nc=c+dc*s;
+        if(nr<0||nr>=8||nc<0||nc>=8||bs[nr][nc]!==EMPTY) break;
+        moves.push({r:nr,c:nc}); s++;
+      }
+    } else {
+      const nr=r+dr, nc=c+dc;
+      if(nr>=0&&nr<8&&nc>=0&&nc<8&&bs[nr][nc]===EMPTY) moves.push({r:nr,c:nc});
+    }
+  }
+  return moves;
+}
+
+/* ════════════════════════════════════════════════════
+   TURN TIMER
+════════════════════════════════════════════════════ */
+function startTimer(){
+  clearInterval(timerInterval);
+  timerSeconds=30;
+  updateTimerUI();
+  timerInterval=setInterval(()=>{
+    timerSeconds--;
+    updateTimerUI();
+    if(timerSeconds<=0){
+      clearInterval(timerInterval);
+      onTimerExpired();
+    }
+  },1000);
+}
+
+function stopTimer(){ clearInterval(timerInterval); }
+
+function updateTimerUI(){
+  const el=document.getElementById('timer-disp');
+  if(!el) return;
+  el.textContent=timerSeconds;
+  el.classList.toggle('danger', timerSeconds<=10);
+}
+
+function onTimerExpired(){
+  // If it's the current player's turn (us) and time is up — nothing auto happens.
+  // Timer is informational; the Huff rule handles the consequence:
+  // Opponent can huff AFTER we make any move having had captures.
+  // Timer expiry for opponent: we can show a toast but NOT auto-move.
+  if(currentTurn===myColor){
+    toast('⏰ အချိန်ကုန်သွားသည်! ဆက်ကစားပါ');
+  } else {
+    toast('⏰ ပြိုင်ဘက် အချိန်ကုန်သွားသည်');
+  }
+}
+
+/* ════════════════════════════════════════════════════
+   CELL CLICK
+════════════════════════════════════════════════════ */
+function onCellClick(r,c){
+  if(gameOver) return;
+
+  // HUFF PHASE: we must decide huff before moving
+  if(huffPending && currentTurn===myColor){
+    toast('⚠️ ဦးစွာ Huff ဆုံးဖြတ်ပါ (Huff Button သို့မဟုတ် ကျော်လွှားပါ)');
+    return;
+  }
+
+  // Not our turn
+  if(currentTurn!==myColor){
+    toast('⏳ သင့်အလှည့် မဟုတ်သေးပါ');
+    return;
+  }
+
+  // Have a selected piece — try to move
+  if(selCell!==null){
+    const hit=legalMoves.find(m=>m.r===r&&m.c===c);
+    if(hit){ doMove(selCell.r,selCell.c,hit); return; }
+    // Click another own piece
+    if(board[r][c]!==EMPTY && isOwn(board[r][c],currentTurn)){
+      clearSel(); pickPiece(r,c); return;
+    }
+    clearSel(); renderBoard(); return;
+  }
+
+  // Pick a piece
+  if(board[r][c]!==EMPTY && isOwn(board[r][c],currentTurn)) pickPiece(r,c);
+}
+
+function pickPiece(r,c){
+  const allCaps=getAllCaptures(currentTurn,board);
+  const maxLen=maxPathLen(allCaps);
+
+  if(maxLen>0){
+    // Mandatory capture — must pick piece that has a max-length path
+    const entry=allCaps.find(e=>e.r===r&&e.c===c);
+    if(!entry){
+      toast('⚔️ ဤကျောက်က အများဆုံးဖမ်းနိုင်မှုမရှိ');
+      return;
+    }
+    // Only paths that equal the maximum capture count
+    const maxPaths=entry.paths.filter(p=>p.length===maxLen);
+    selCell={r,c};
+
+    // Show all unique FIRST-STEP landing squares the player can choose
+    // (for King: multiple squares on same diagonal may be valid first landings)
+    legalMoves=[];
+    const seen=new Set();
+    for(const path of maxPaths){
+      const step0=path[0];
+      const key=`${step0.r},${step0.c}`;
+      if(!seen.has(key)){
+        seen.add(key);
+        // Attach all max-paths that start with this landing square
+        legalMoves.push({
+          r:step0.r, c:step0.c,
+          isCapture:true,
+          paths:maxPaths.filter(p=>p[0].r===step0.r&&p[0].c===step0.c)
+        });
+      }
+    }
+  } else {
+    const moves=getNormalMoves(r,c,currentTurn,board);
+    if(!moves.length){ toast('⚠️ ဤကျောက်မှ ရွေ့နိုင်သောနေရာမရှိပါ'); return; }
+    selCell={r,c};
+    legalMoves=moves.map(m=>({...m,isCapture:false}));
+  }
+  renderBoard();
+}
+
+/* ════════════════════════════════════════════════════
+   EXECUTE MOVE
+════════════════════════════════════════════════════ */
+function doMove(fr,fc,move){
+  // Check if we had captures available (needed for Huff rule on normal moves)
+  const allCaps=getAllCaptures(currentTurn,board);
+  const hadCaptures=allCaps.length>0;
+
+  lastFrom={r:fr,c:fc};
+
+  if(move.isCapture){
+    // All paths in move.paths start with the same first landing square (fr→move.r,move.c).
+    // They may differ in subsequent steps. Pick longest (they should all be equal length
+    // by max-capture rule, so just take first).
+    const path=move.paths[0];
+    applyCapturePath(fr,fc,path);
+    clearSel();
+    finishTurn(false, null);
+  } else {
+    // Normal move
+    const piece=board[fr][fc];
+    board[move.r][move.c]=piece;
+    board[fr][fc]=EMPTY;
+    lastTo={r:move.r,c:move.c};
+    promoteCheck(move.r,move.c);
+    addLog(`${currentTurn===BLACK?'⬛':'⬜'} (${String.fromCharCode(65+fc)}${fr+1})→(${String.fromCharCode(65+move.c)}${move.r+1})`);
+    clearSel();
+    // Missed capture → opponent may Huff
+    finishTurn(hadCaptures, hadCaptures ? {r:fr,c:fc} : null);
+  }
+}
+
+function applyCapturePath(fr, fc, path){
+  let r=fr, c=fc;
+  const piece=board[r][c];
+  let count=0;
+
+  for(const step of path){
+    const [cr,cc]=step.cap;
+    // Record captured piece
+    capturedBy[currentTurn].push(board[cr][cc]);
+    board[cr][cc]=EMPTY;
+    board[r][c]=EMPTY;
+    board[step.r][step.c]=piece;
+    r=step.r; c=step.c; count++;
+  }
+  lastTo={r,c};
+  promoteCheck(r,c);
+  addLog(`${currentTurn===BLACK?'⬛':'⬜'} ×${count} ဖမ်းမိသည် (${String.fromCharCode(65+fc)}${fr+1})`);
+}
+
+function promoteCheck(r,c){
+  if(board[r][c]===BLACK && r===7) board[r][c]=BK;
+  if(board[r][c]===WHITE && r===0) board[r][c]=WK;
+}
+
+/* ════════════════════════════════════════════════════
+   FINISH TURN & PUSH TO FIREBASE
+════════════════════════════════════════════════════ */
+function finishTurn(triggerHuff, huffPos){
+  // Count remaining pieces
+  const {bc,wc}=countPieces();
+  if(bc===0){ endGame(WHITE,'ဖြူ'); return; }
+  if(wc===0){ endGame(BLACK,'မဲ');  return; }
+
+  const nextTurn=currentTurn===BLACK?WHITE:BLACK;
+
+  // Check if nextTurn player has any move at all
+  const nextCaps=getAllCaptures(nextTurn,board);
+  let nextHasMove=nextCaps.length>0;
+  if(!nextHasMove){
+    for(let r=0;r<8;r++) for(let c=0;c<8;c++)
+      if(isOwn(board[r][c],nextTurn)&&getNormalMoves(r,c,nextTurn,board).length>0){
+        nextHasMove=true; break;
+      }
+  }
+  if(!nextHasMove){ endGame(currentTurn, currentTurn===BLACK?'မဲ':'ဖြူ'); return; }
+
+  localVersion++;
+  const stateToSave={
+    board: board.map(r=>[...r]),
+    turn: nextTurn,
+    version: localVersion,
+    gameOver: false,
+    winner: null,
+    capturedBy:{
+      [BLACK]:[...capturedBy[BLACK]],
+      [WHITE]:[...capturedBy[WHITE]]
+    },
+    lastFrom, lastTo,
+    lastLog: gameLog[0]||'',
+    // Huff info: tell the NEXT player (opponent) that they can huff
+    huffAvail: triggerHuff,
+    huffPos: triggerHuff ? huffPos : null,
+    huffFor: triggerHuff ? nextTurn : null  // the player who gets to huff
+  };
+  pushState(stateToSave);
+
+  // Switch locally
+  currentTurn=nextTurn;
+  // If we are the nextTurn (we just received), huff check is for OTHER player
+  // We handle huff display in applyRemote
+  renderBoard(); updateUI();
+  stopTimer(); startTimer();
+}
+
+function endGame(winner, winnerName){
+  gameOver=true; stopTimer();
+  localVersion++;
+  const st={
+    board:board.map(r=>[...r]),
+    turn:currentTurn,
+    version:localVersion,
+    gameOver:true,
+    winner,
+    capturedBy:{[BLACK]:[...capturedBy[BLACK]],[WHITE]:[...capturedBy[WHITE]]},
+    lastFrom,lastTo,lastLog:gameLog[0]||'',
+    huffAvail:false,huffPos:null,huffFor:null
+  };
+  pushState(st);
+  showWin(winner===myColor,winnerName);
+}
+
+/* ════════════════════════════════════════════════════
+   HUFF
+════════════════════════════════════════════════════ */
+window.doHuff=function(){
+  if(!huffPending||!huffPiecePos) return;
+  const {r,c}=huffPiecePos;
+  if(board[r][c]!==EMPTY){
+    // Record as capture for us
+    capturedBy[myColor].push(board[r][c]);
+    board[r][c]=EMPTY;
+    addLog(`💨 Huff! (${String.fromCharCode(65+c)}${r+1}) ဖယ်ရှားလိုက်သည်`);
+  }
+  clearHuff();
+  localVersion++;
+  pushState({
+    board:board.map(r=>[...r]),
+    turn:currentTurn,
+    version:localVersion,
+    gameOver:false, winner:null,
+    capturedBy:{[BLACK]:[...capturedBy[BLACK]],[WHITE]:[...capturedBy[WHITE]]},
+    lastFrom,lastTo,lastLog:gameLog[0]||'',
+    huffAvail:false,huffPos:null,huffFor:null
+  });
+  renderBoard(); updateUI();
+};
+
+function clearHuff(){
+  huffPending=false; huffPiecePos=null;
+  document.getElementById('huff-btn').classList.remove('show');
+  document.getElementById('huff-notice').classList.remove('show');
+}
+
+/* ════════════════════════════════════════════════════
+   RESIGN
+════════════════════════════════════════════════════ */
+window.doResign=function(){
+  if(gameOver) return;
+  if(!confirm('ဆုံးနိုင်ကြောင်း သေချာပါသလား?')) return;
+  endGame(myColor===BLACK?WHITE:BLACK, myColor===BLACK?'ဖြူ':'မဲ');
+};
+
+/* ════════════════════════════════════════════════════
+   FIREBASE PUSH
+════════════════════════════════════════════════════ */
+function pushState(state){
+  if(!fbReady||!roomId) return;
+  const {db,ref,update}=FB();
+  update(ref(db,`rooms/${roomId}`),{state});
+}
+
+/* ════════════════════════════════════════════════════
+   FIREBASE ROOM MANAGEMENT
+════════════════════════════════════════════════════ */
+window.createRoom=async function(){
+  if(!fbReady){setLobbyStatus('⏳ Firebase ချိတ်ဆက်နေသည်...'); return;}
+  myName=document.getElementById('inp-name').value.trim()||'ကစားသမား ①';
+  myColor=BLACK; isHost=true;
+  roomId=Math.random().toString(36).substring(2,8).toUpperCase();
+
+  const {db,ref,set,onDisconnect:od}=FB();
+  const r=ref(db,`rooms/${roomId}`);
+  const initBoard=buildInitBoard();
+  await set(r,{
+    host:{name:myName,color:BLACK},
+    guest:null,
+    state:{
+      board:initBoard, turn:BLACK, version:0,
+      gameOver:false, winner:null,
+      capturedBy:{[BLACK]:[],[WHITE]:[]},
+      lastFrom:null, lastTo:null, lastLog:'',
+      huffAvail:false, huffPos:null, huffFor:null
+    },
+    status:'waiting', created:Date.now()
+  });
+  od(r).remove();
+  showWaitingScreen(roomId);
+  listenRoom();
+};
+
+window.joinRoom=async function(){
+  if(!fbReady){setLobbyStatus('⏳ Firebase ချိတ်ဆက်နေသည်...'); return;}
+  myName=document.getElementById('inp-name').value.trim()||'ကစားသမား ②';
+  const code=document.getElementById('inp-code').value.trim().toUpperCase();
+  if(code.length<4){setLobbyStatus('⚠️ Room Code ထည့်ပါ'); return;}
+  roomId=code; myColor=WHITE; isHost=false;
+
+  const {db,ref,get,update}=FB();
+  const r=ref(db,`rooms/${roomId}`);
+  const snap=await get(r);
+  if(!snap.exists()){setLobbyStatus('❌ Room မတွေ့ပါ — Code စစ်ကြည့်ပါ'); return;}
+  const data=snap.val();
+  if(data.status!=='waiting'){setLobbyStatus('❌ Room ပြည့်နေသည် သို့မဟုတ် ကစားနေပြီ'); return;}
+
+  await update(ref(db,`rooms/${roomId}`),{
+    guest:{name:myName,color:WHITE},
+    status:'playing'
+  });
+
+  loadState(data.state);
+  showGameScreen();
+  listenRoom();
+  listenChat();
+};
+
+window.cancelRoom=function(){
+  try{ if(typeof unsub==='function') unsub(); }catch(e){}
+  unsub=null;
+  if(roomId){
+    try{const {db,ref,remove}=FB(); remove(ref(db,`rooms/${roomId}`));}catch(e){}
+  }
+  document.getElementById('waiting').classList.add('hidden');
+  document.getElementById('lobby').classList.remove('hidden');
+  roomId=''; myColor=null; isHost=false;
+};
+
+/* ════════════════════════════════════════════════════
+   FIREBASE LISTENERS
+════════════════════════════════════════════════════ */
+function listenRoom(){
+  // Unsubscribe any existing listener first (prevent double-listener)
+  try{ if(typeof unsub==='function') unsub(); }catch(e){}
+  unsub=null;
+
+  const {db,ref,onValue}=FB();
+  const r=ref(db,`rooms/${roomId}`);
+  unsub=onValue(r,snap=>{
+    if(!snap.exists()){
+      // Only react if we're still in a valid game session
+      if(!gameOver && !isLeaving){ toast('⚠️ Room ပျက်သွားသည်'); doLeave(); }
+      return;
+    }
+    const data=snap.val();
+
+    // Update opponent name
+    if(data.host&&data.guest){
+      const opp=isHost?data.guest:data.host;
+      document.getElementById('opp-name').textContent=opp.name||'ပြိုင်ဘက်';
+    }
+
+    // Host: guest just joined
+    if(isHost && data.status==='playing' &&
+       document.getElementById('waiting') &&
+       !document.getElementById('waiting').classList.contains('hidden')){
+      loadState(data.state);
+      showGameScreen();
+      listenChat();
+      sysChat(`🎮 ${data.guest?.name||'ပြိုင်ဘက်'} ဝင်ရောက်လာပြီ! ဂိမ်းစပါသည်!`);
+    }
+
+    // Apply remote state ONLY if:
+    //   (a) Game screen is visible
+    //   (b) The state is newer than our local version OR we are not the one who just pushed
+    //   (c) It's not our turn (meaning opponent moved) OR game is over
+    if(document.getElementById('game-screen').classList.contains('hidden')) return;
+
+    const st=data.state;
+    if(!st) return;
+
+    const remoteVer=st.version||0;
+    // We skip states that we ourselves pushed (same or older version + our turn stayed same)
+    // Key check: after OUR move, currentTurn flips to opponent. Remote state shows that.
+    // After THEIR move, remote state shows it's now OUR turn again.
+    // So: only apply if remote.turn === myColor (it's now our turn, meaning opponent moved)
+    //     OR if remote.gameOver
+    //     OR if remote.huffFor === myColor (opponent triggered huff for us)
+
+    const shouldApply =
+      (st.turn === myColor && remoteVer > 0) ||
+      st.gameOver ||
+      (st.huffAvail && st.huffFor === myColor);
+
+    if(shouldApply){
+      applyRemoteState(st);
+    }
+  });
+}
+
+function listenChat(){
+  try{ if(typeof unsubChat==='function') unsubChat(); }catch(e){}
+  unsubChat=null;
+
+  const {db,ref,onValue}=FB();
+  unsubChat=onValue(ref(db,`rooms/${roomId}/chat`),snap=>{
+    if(!snap.exists()) return;
+    const msgs=Object.values(snap.val()).sort((a,b)=>a.ts-b.ts);
+    renderChat(msgs);
+  });
+}
+
+/* ════════════════════════════════════════════════════
+   APPLY REMOTE STATE (opponent's move arrived)
+════════════════════════════════════════════════════ */
+function applyRemoteState(st){
+  // Restore board
+  board=st.board.map(r=>[...r]);
+  currentTurn=st.turn;
+  localVersion=st.version||0;
+
+  // Restore lastFrom/lastTo for highlight
+  lastFrom=st.lastFrom||null;
+  lastTo  =st.lastTo  ||null;
+
+  // Restore captured counts
+  // capturedBy[BLACK] = pieces Black captured (i.e. White pieces taken by Black)
+  if(st.capturedBy){
+    capturedBy[BLACK]=[...(st.capturedBy[BLACK]||[])];
+    capturedBy[WHITE]=[...(st.capturedBy[WHITE]||[])];
+  }
+
+  if(st.lastLog) addLog(st.lastLog);
+
+  gameOver=st.gameOver||false;
+
+  // Clear selection
+  selCell=null; legalMoves=[];
+
+  // Handle huff opportunity: opponent made a normal move despite having captures
+  // st.huffFor === myColor means IT IS OUR TURN to decide huff
+  clearHuff();
+  if(st.huffAvail && st.huffFor===myColor && st.huffPos){
+    huffPending=true;
+    huffPiecePos=st.huffPos;
+    document.getElementById('huff-btn').classList.add('show');
+    document.getElementById('huff-notice').classList.add('show');
+    toast('💨 ပြိုင်ဘက်က ဖမ်းမစားခဲ့ပါ! Huff ခွင့်ရှိသည်!');
+  }
+
+  renderBoard();
+  updateUI();
+
+  if(!gameOver){
+    stopTimer(); startTimer();
+  }
+
+  if(st.gameOver && st.winner!==undefined && st.winner!==null){
+    stopTimer();
+    showWin(st.winner===myColor, st.winner===BLACK?'မဲ':'ဖြူ');
+  }
+}
+
+function loadState(st){
+  board=st.board.map(r=>[...r]);
+  currentTurn=st.turn||BLACK;
+  localVersion=st.version||0;
+  gameOver=false;
+  capturedBy={[BLACK]:[],[WHITE]:[]};
+  gameLog=[];
+  selCell=null; legalMoves=[];
+  lastFrom=null; lastTo=null;
+  huffPending=false; huffPiecePos=null;
+}
+
+/* ════════════════════════════════════════════════════
+   WIN
+════════════════════════════════════════════════════ */
+let winShown = false;
+function showWin(iWon, winnerColorName){
+  if(winShown) return; // prevent showing twice (endGame + applyRemoteState can both call)
+  winShown=true;
+  document.getElementById('w-icon').textContent=iWon?'🏆':'😔';
+  document.getElementById('w-title').textContent=iWon?'အနိုင်ရပြီ! 🎉':'ရှုံးနိမ့်သွားသည်';
+  const oppName=document.getElementById('opp-name').textContent||'ပြိုင်ဘက်';
+  document.getElementById('w-msg').textContent=
+    iWon?`ကောင်းမွန်သောဂိမ်းပါ! ${myName} အနိုင်ရပြီ!`
+        :`${oppName} (${winnerColorName}) အနိုင်ရသည်`;
+  document.getElementById('win-overlay').classList.add('show');
+  if(iWon) sysChat(`🏆 ${myName} အနိုင်ရပြီ! ကောင်းမွန်သောဂိမ်းပါ!`);
+}
+
+window.doLeave=function(){
+  if(isLeaving) return;          // prevent re-entry
+  isLeaving=true;
+  gameOver=true; stopTimer();
+
+  // Unsubscribe Firebase listeners FIRST — before any DOM changes
+  // Firebase v10: onValue() returns an unsubscribe function, NOT off(ref, cb)
+  try{ if(typeof unsub==='function') unsub(); }catch(e){}
+  try{ if(typeof unsubChat==='function') unsubChat(); }catch(e){}
+  unsub=null; unsubChat=null;
+
+  // Host removes the room
+  if(isHost && roomId){
+    try{ const{db,ref,remove}=FB(); remove(ref(db,`rooms/${roomId}`)); }catch(e){}
+  }
+
+  // Transition screens
+  document.getElementById('win-overlay').classList.remove('show');
+  document.getElementById('game-screen').classList.add('hidden');
+  document.getElementById('lobby').classList.remove('hidden');
+
+  // Reset all state
+  roomId=''; myColor=null; isHost=false; isLeaving=false;
+  board=[]; currentTurn=BLACK; selCell=null; legalMoves=[];
+  gameOver=false; gameLog=[]; capturedBy={[BLACK]:[],[WHITE]:[]};
+  localVersion=0; huffPending=false; huffPiecePos=null;
+  lastFrom=null; lastTo=null; winShown=false;
+
+  const lobbyEl=document.getElementById('lobby-status');
+  if(lobbyEl) lobbyEl.textContent='';
+};
+
+/* ════════════════════════════════════════════════════
+   CHAT
+════════════════════════════════════════════════════ */
+window.doSendChat=function(){
+  const el=document.getElementById('chat-inp');
+  const txt=el.value.trim(); if(!txt||!fbReady) return;
+  el.value=''; pushChat(txt,false);
+};
+window.quickMsg=function(t){ pushChat(t,false); };
+function sysChat(t){ pushChat(t,true); }
+function pushChat(txt,sys){
+  if(!fbReady||!roomId) return;
+  const{db,ref,push}=FB();
+  push(ref(db,`rooms/${roomId}/chat`),{
+    name:sys?'System':myName, text:txt, sys, ts:Date.now()
+  });
+}
+function renderChat(list){
+  const el=document.getElementById('chat-msgs');
+  const atBottom=el.scrollHeight-el.scrollTop<=el.clientHeight+30;
+  el.innerHTML='';
+  for(const m of list){
+    const wrap=document.createElement('div');
+    wrap.className=`chat-msg ${m.sys?'sys':(m.name===myName?'own':'other')}`;
+    const bub=document.createElement('div');
+    bub.className='chat-bub';
+    if(!m.sys&&m.name!==myName){
+      const s=document.createElement('div'); s.className='chat-sender'; s.textContent=m.name;
+      bub.appendChild(s);
+    }
+    const t=document.createElement('div'); t.textContent=m.text; bub.appendChild(t);
+    wrap.appendChild(bub); el.appendChild(wrap);
+  }
+  if(atBottom) el.scrollTop=el.scrollHeight;
+}
+
+/* ════════════════════════════════════════════════════
+   RENDER BOARD
+   FIX: Board rendering uses ACTUAL board coords always.
+        For White player, we iterate display rows top→bottom but map them
+        to ACTUAL board rows bottom→top.
+        Dark cell = (actualR + actualC) % 2 === 1  — always uses actual coords.
+════════════════════════════════════════════════════ */
+function renderBoard(){
+  const el=document.getElementById('board');
+  if(!el) return;
+  el.innerHTML='';
+
+  const legalMap=new Map();
+  for(const m of legalMoves) legalMap.set(`${m.r},${m.c}`,m);
+
+  // For White: display row 0 = actual row 7 (flip vertically + horizontally)
+  // For Black: display row 0 = actual row 0
+  for(let dr=0;dr<8;dr++){
+    for(let dc=0;dc<8;dc++){
+      // Map display (dr,dc) → actual board (r,c)
+      const r = (myColor===WHITE) ? (7-dr) : dr;
+      const c = (myColor===WHITE) ? (7-dc) : dc;
+
+      const cell=document.createElement('div');
+
+      // Dark squares: (r+c) odd — always based on ACTUAL coordinates
+      const isDark=(r+c)%2===1;
+      cell.className=`cell ${isDark?'dark':'light'}`;
+      if(!isDark) cell.classList.add('no-hover');
+
+      const isSel=selCell&&selCell.r===r&&selCell.c===c;
+      const lm=legalMap.get(`${r},${c}`);
+
+      if(isSel)      cell.classList.add('sel-cell');
+      else if(lm)    cell.classList.add(lm.isCapture?'cap-cell':'move-cell');
+
+      if(lastFrom&&lastFrom.r===r&&lastFrom.c===c) cell.classList.add('from-cell');
+      if(lastTo  &&lastTo.r  ===r&&lastTo.c  ===c) cell.classList.add('to-cell');
+
+      if(board[r][c]!==EMPTY){
+        const p=document.createElement('div');
+        const blk=isBlack(board[r][c]);
+        p.className=`piece ${blk?'black-p':'white-p'} ${isKing(board[r][c])?'king-p':''}`;
+        if(isSel) p.classList.add('sel-p');
+        // Huff target highlight
+        if(huffPending&&huffPiecePos&&huffPiecePos.r===r&&huffPiecePos.c===c)
+          p.classList.add('huff-target-p');
+        cell.appendChild(p);
+      } else if(lm&&!isSel){
+        const dot=document.createElement('div');
+        dot.className=lm.isCapture?'cap-dot':'move-dot';
+        cell.appendChild(dot);
+      }
+
+      cell.addEventListener('click',()=>onCellClick(r,c));
+      el.appendChild(cell);
+    }
+  }
+}
+
+/* ════════════════════════════════════════════════════
+   UPDATE UI (panels, dots, timer label)
+════════════════════════════════════════════════════ */
+function updateUI(){
+  if(!myColor) return;
+  const {bc,wc}=countPieces();
+  const myTotal  = myColor===BLACK ? bc : wc;
+  const oppTotal = myColor===BLACK ? wc : bc;
+  const oppColor = myColor===BLACK ? WHITE : BLACK;
+
+  // Piece dots — mine
+  buildDots('my-dots', myColor===BLACK?'b':'w', myTotal);
+  // Piece dots — opponent
+  buildDots('opp-dots', oppColor===BLACK?'b':'w', oppTotal);
+
+  // Turn indicator
+  const isMeTurn=currentTurn===myColor;
+  document.getElementById('turn-label').textContent=isMeTurn?'သင့်အလှည့်':'ပြိုင်ဘက် အလှည့်';
+  document.getElementById('turn-who').textContent=
+    isMeTurn?myName:(document.getElementById('opp-name').textContent||'ပြိုင်ဘက်');
+  document.getElementById('my-card').classList.toggle('active',isMeTurn);
+  document.getElementById('opp-card').classList.toggle('active',!isMeTurn);
+
+  // Captured display
+  // My captures = capturedBy[myColor] (pieces *I* captured = opponent's pieces)
+  buildCapRow('my-cap',  capturedBy[myColor]);
+  buildCapRow('opp-cap', capturedBy[oppColor]);
+
+  // Force-capture hint
+  if(currentTurn===myColor && !gameOver){
+    const caps=getAllCaptures(myColor,board);
+    if(caps.length>0) toast('⚔️ ဖမ်းယူရမည်! ဆုံးချင်ဆုံးသောနည်းလမ်းကို ရွေးပါ');
+  }
+}
+
+function buildDots(elId, cls, count){
+  const el=document.getElementById(elId); if(!el) return; el.innerHTML='';
+  for(let i=0;i<12;i++){
+    const d=document.createElement('span');
+    d.className=`mini-dot ${cls}${i>=count?' dead':''}`;
+    el.appendChild(d);
+  }
+}
+
+function buildCapRow(elId, list){
+  const el=document.getElementById(elId); if(!el) return; el.innerHTML='';
+  for(const p of list){
+    const d=document.createElement('span');
+    d.className=`mini-dot ${isBlack(p)?'b':'w'}`;
+    el.appendChild(d);
+  }
+}
+
+/* ════════════════════════════════════════════════════
+   HELPERS
+════════════════════════════════════════════════════ */
+function countPieces(){
+  let bc=0,wc=0;
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++){
+    if(isBlack(board[r][c])) bc++;
+    if(isWhite(board[r][c])) wc++;
+  }
+  return{bc,wc};
+}
+
+function addLog(txt){
+  if(gameLog[0]===txt) return; // deduplicate
+  gameLog.unshift(txt);
+  if(gameLog.length>40) gameLog.pop();
+  const list=document.getElementById('log-list'); if(!list) return;
+  list.innerHTML='';
+  for(const e of gameLog){
+    const li=document.createElement('li'); li.textContent=e; list.appendChild(li);
+  }
+}
+
+function clearSel(){ selCell=null; legalMoves=[]; }
+
+/* ════════════════════════════════════════════════════
+   SCREEN MANAGEMENT
+════════════════════════════════════════════════════ */
+function showWaitingScreen(code){
+  document.getElementById('lobby').classList.add('hidden');
+  document.getElementById('waiting').classList.remove('hidden');
+  document.getElementById('w-code').textContent=code;
+}
+
+function showGameScreen(){
+  document.getElementById('waiting').classList.add('hidden');
+  document.getElementById('lobby').classList.add('hidden');
+  document.getElementById('game-screen').classList.remove('hidden');
+  document.getElementById('top-room').textContent=roomId;
+
+  // Set my info
+  document.getElementById('my-name').textContent=myName;
+  document.getElementById('my-role').textContent=myColor===BLACK?'⬛ မဲ (Black — ကစားဦးမည်)':'⬜ ဖြူ (White)';
+  document.getElementById('my-avatar').className=`p-avatar ${myColor===BLACK?'av-b':'av-w'}`;
+  document.getElementById('my-avatar').textContent=myColor===BLACK?'⬛':'⬜';
+
+  // Set opp avatar
+  const oppAv=document.getElementById('opp-avatar');
+  oppAv.className=`p-avatar ${myColor===BLACK?'av-w':'av-b'}`;
+  oppAv.textContent=myColor===BLACK?'⬜':'⬛';
+  document.getElementById('opp-role').textContent=myColor===BLACK?'⬜ ဖြူ (White)':'⬛ မဲ (Black — ကစားဦးမည်)';
+
+  // Build coordinate labels correctly for my perspective
+  buildCoordLabels();
+
+  renderBoard(); updateUI();
+  startTimer();
+}
+
+function buildCoordLabels(){
+  const cols=document.getElementById('col-labels');
+  const rows=document.getElementById('row-labels');
+  cols.innerHTML=''; rows.innerHTML='';
+  // Columns: A-H, always left-right from my perspective
+  const colLetters=myColor===WHITE?'HGFEDCBA'.split(''):'ABCDEFGH'.split('');
+  for(const l of colLetters){
+    const s=document.createElement('span'); s.textContent=l; cols.appendChild(s);
+  }
+  // Rows: from my perspective, top row is "far" side
+  const rowNums=myColor===WHITE?[1,2,3,4,5,6,7,8]:[8,7,6,5,4,3,2,1];
+  for(const n of rowNums){
+    const s=document.createElement('span'); s.textContent=n; rows.appendChild(s);
+  }
+}
+
+/* ════════════════════════════════════════════════════
+   INIT
+════════════════════════════════════════════════════ */
+document.getElementById('inp-name').addEventListener('keydown',e=>{if(e.key==='Enter')createRoom();});
+document.getElementById('inp-code').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom();});
+document.getElementById('inp-code').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase();});
+</script>
+</body>
+</html>
