@@ -246,6 +246,28 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
 .piece.hp{animation:hg .6s ease-in-out infinite;outline:2px solid var(--red);outline-offset:2px}
 @keyframes hg{0%,100%{box-shadow:0 0 0 0 rgba(229,115,115,.5)}50%{box-shadow:0 0 12px 4px rgba(229,115,115,.3)}}
 
+/* Multi-capture animation */
+.piece.jumping{
+  animation:jump-piece .25s cubic-bezier(.4,0,.2,1);
+  position:relative;z-index:20;
+}
+@keyframes jump-piece{
+  0%  {transform:scale(1)}
+  40% {transform:scale(1.25) translateY(-4px)}
+  100%{transform:scale(1)}
+}
+.cap-flash{
+  position:absolute;inset:0;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,80,80,.9),transparent 70%);
+  animation:cap-pop .35s ease-out forwards;
+  pointer-events:none;z-index:15;
+}
+@keyframes cap-pop{
+  0%  {transform:scale(0.2);opacity:1}
+  60% {transform:scale(1.8);opacity:.7}
+  100%{transform:scale(2.5);opacity:0}
+}
+
 /* ── CHAT ── */
 .chat{background:rgba(10,5,0,.97);border:1px solid rgba(212,168,67,.12);
   border-radius:12px;overflow:hidden;width:100%}
@@ -587,7 +609,14 @@ function newBoard(){
    MOVE GENERATION
 ═══════════════════════════════════ */
 function capPaths(r,c,t,bs,vis){
-  const p=bs[r][c],king=isK(p),dirs=[[-1,-1],[-1,1],[1,-1],[1,1]];
+  const p=bs[r][c],king=isK(p);
+  // King: all 4 diagonal directions
+  // Pawn: FORWARD only — BLACK moves down (dr=+1), WHITE moves up (dr=-1)
+  //       Pawn can capture left or right diagonally but NEVER backward
+  const dirs=king
+    ?[[-1,-1],[-1,1],[1,-1],[1,1]]
+    :t===B?[[1,-1],[1,1]]        // BLACK forward = row+1
+          :[[-1,-1],[-1,1]];     // WHITE forward = row-1
   let out=[];
   for(const[dr,dc]of dirs){
     if(king){
@@ -618,7 +647,7 @@ function capPaths(r,c,t,bs,vis){
         ld++;
       }
     } else {
-      // Pawn: one diagonal jump
+      // Pawn: one diagonal jump — forward only (direction already filtered above)
       const mr=r+dr,mc=c+dc,lr=r+dr*2,lc=c+dc*2;
       if(lr<0||lr>=8||lc<0||lc>=8)continue;
       const k=`${mr},${mc}`;
@@ -700,12 +729,13 @@ function pick(r,c){
 /* ═══════════════════════════════════
    EXECUTE MOVE
 ═══════════════════════════════════ */
-function execMove(fr,fc,mv){
+async function execMove(fr,fc,mv){
   const ac=allCaps(turn,board),had=ac.length>0;
   lastF={r:fr,c:fc};
   if(mv.isCap){
-    applyPath(fr,fc,mv.paths[0]);
-    clearSel();finish(false,null);
+    clearSel();draw();
+    await applyPath(fr,fc,mv.paths[0]);
+    finish(false,null);
   } else {
     board[mv.r][mv.c]=board[fr][fc];board[fr][fc]=E;
     lastT={r:mv.r,c:mv.c};promote(mv.r,mv.c);
@@ -714,15 +744,57 @@ function execMove(fr,fc,mv){
   }
 }
 
-function applyPath(fr,fc,path){
-  let r=fr,c=fc;const p=board[r][c];let n=0;
+// Helper: get the DOM cell element for a given board (r,c)
+function getCellEl(r,c){
+  // Map board coords → display coords based on myColor
+  const dr=myColor===B?7-r:r;
+  const dc=myColor===B?7-c:c;
+  const idx=dr*8+dc;
+  return $('board').children[idx]||null;
+}
+
+const sleep=ms=>new Promise(res=>setTimeout(res,ms));
+
+async function applyPath(fr,fc,path){
+  let r=fr,c=fc;
+  const p=board[r][c];
+  let n=0;
+
   for(const s of path){
     const[cr,cc]=s.cap;
+
+    // 1. Flash "jump" on the moving piece's current cell
+    const fromEl=getCellEl(r,c);
+    if(fromEl){
+      const pieceEl=fromEl.querySelector('.piece');
+      if(pieceEl){pieceEl.classList.add('jumping');await sleep(120);pieceEl.classList.remove('jumping');}
+    }
+
+    // 2. Flash "explode" on the captured piece's cell
+    const capEl=getCellEl(cr,cc);
+    if(capEl){
+      const flash=document.createElement('div');
+      flash.className='cap-flash';
+      capEl.appendChild(flash);
+      setTimeout(()=>flash.remove(),400);
+    }
+
+    // 3. Apply board state for this step
     capBy[turn].push(board[cr][cc]);
-    board[cr][cc]=E;board[r][c]=E;board[s.r][s.c]=p;
+    board[cr][cc]=E;
+    board[r][c]=E;
+    board[s.r][s.c]=p;
     r=s.r;c=s.c;n++;
+
+    // 4. Redraw and pause before next hop
+    lastT={r,c};
+    draw();
+    await sleep(260);
   }
-  lastT={r,c};promote(r,c);
+
+  promote(r,c);
+  lastT={r,c};
+  draw();
   addLog(`${turn===B?'⬛':'⬜'} ×${n} ဖမ်းမိ (${cl(fc)}${fr+1})`);
 }
 
@@ -1047,22 +1119,22 @@ function showGame(){
 
   // My card (left panel)
   $s('my-nm',myName);
-  $s('my-rl',isBlk?'⬛ မဲ — အလှည့် ဖြစ်ပါသည်':'⬜ ဖြူ');
+  $s('my-rl',isBlk?'⬛ မဲ ':'⬜ ဖြူ');
   $('my-av').className=`pav ${isBlk?'av-b':'av-w'}`;
   $s('my-av',isBlk?'⬛':'⬜');
 
   // Opp card (right panel)
   $('opp-av').className=`pav ${isBlk?'av-w':'av-b'}`;
   $s('opp-av',isBlk?'⬜':'⬛');
-  $s('opp-rl',isBlk?'⬜ ဖြူ':'⬛ မဲ — အလှည့် ဖြစ်ပါသည်');
+  $s('opp-rl',isBlk?'⬜ ဖြူ':'⬛ မဲ ');
 
   // My bar (bottom bar)
   $s('my-pnm',myName);
-  $s('my-prl',isBlk?'မဲ — အလှည့် ဖြစ်ပါသည်':'ဖြူ');
+  $s('my-prl',isBlk?'မဲ ':'ဖြူ');
   $('my-pc').className=`pbpc ${isBlk?'b':'w'}`;
 
   // Opp bar (top bar)
-  $s('opp-prl',isBlk?'ဖြူ':'မဲ — အလှည့် ဖြစ်ပါသည်');
+  $s('opp-prl',isBlk?'ဖြူ':'မဲ ');
   $('opp-pc').className=`pbpc ${isBlk?'w':'b'}`;
 
   buildCoords();draw();uiUpdate();
